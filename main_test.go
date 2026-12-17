@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umono-cms/release-checker/internal/build"
 	"github.com/umono-cms/release-checker/internal/draft"
 	"github.com/umono-cms/release-checker/internal/product"
 	"golang.org/x/crypto/blake2b"
@@ -31,13 +32,25 @@ func (f *fakeDrafter) Draft(ctx context.Context, p product.Product, tag, dir str
 	return nil
 }
 
+// fakeBuilder records whether it was called and builds nothing.
+type fakeBuilder struct {
+	// called reports whether Build was called.
+	called bool
+}
+
+// Build records the call and builds nothing.
+func (b *fakeBuilder) Build(ctx context.Context, p product.Product, tag, dir string) (build.Result, error) {
+	b.called = true
+	return build.Result{}, nil
+}
+
 func TestRunUsage(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
 	}{
 		{name: "no arguments", args: nil},
-		{name: "unknown command", args: []string{"check"}},
+		{name: "unknown command", args: []string{"sign"}},
 		{name: "missing tag", args: []string{"verify", "umono"}},
 		{name: "unknown product", args: []string{"verify", "docs", "v0.11.0"}},
 		{name: "invalid tag", args: []string{"verify", "umono", "v0.11"}},
@@ -48,7 +61,7 @@ func TestRunUsage(t *testing.T) {
 			f := &fakeDrafter{}
 			var out strings.Builder
 
-			if got := run(tt.args, &out, f); got != 2 {
+			if got := run(tt.args, &out, f, nil); got != 2 {
 				t.Errorf("run returned %d, want 2", got)
 			}
 			if f.called {
@@ -58,11 +71,68 @@ func TestRunUsage(t *testing.T) {
 	}
 }
 
+// TestRunCheckRejectsABadCommandLine checks that the check command rejects a
+// command line that names no tag or a tag that is not a version, without
+// downloading or building anything.
+func TestRunCheckRejectsABadCommandLine(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "missing tag", args: []string{"check", "umono"}},
+		{name: "invalid tag", args: []string{"check", "umono", "v0.11"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeDrafter{}
+			b := &fakeBuilder{}
+			var out strings.Builder
+
+			if got := run(tt.args, &out, f, b); got != 2 {
+				t.Errorf("run returned %d, want 2", got)
+			}
+			if f.called {
+				t.Error("the drafter was called, want it not to be")
+			}
+			if b.called {
+				t.Error("the builder was called, want it not to be")
+			}
+		})
+	}
+}
+
+// TestRunCheckWithAnExistingChecksumsFile checks that the check command
+// refuses to check a release whose checksums file was already written and
+// that it downloads nothing when it refuses.
+func TestRunCheckWithAnExistingChecksumsFile(t *testing.T) {
+	dir := t.TempDir()
+	checksums := filepath.Join(dir, product.ChecksumsFile)
+	if err := os.WriteFile(checksums, []byte("checksums\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", checksums, err)
+	}
+
+	f := &fakeDrafter{}
+	b := &fakeBuilder{}
+	var out strings.Builder
+
+	args := []string{"check", "-out", dir, "umono", "v0.11.0"}
+	if got := run(args, &out, f, b); got != 2 {
+		t.Errorf("run returned %d, want 2", got)
+	}
+	if f.called {
+		t.Error("the drafter was called, want it not to be")
+	}
+	if b.called {
+		t.Error("the builder was called, want it not to be")
+	}
+}
+
 func TestRunDownloadsTheDraft(t *testing.T) {
 	f := &fakeDrafter{}
 	var out strings.Builder
 
-	if got := run([]string{"verify", "umono", "v0.11.0"}, &out, f); got != 1 {
+	if got := run([]string{"verify", "umono", "v0.11.0"}, &out, f, nil); got != 1 {
 		t.Errorf("run returned %d, want 1", got)
 	}
 	if !f.called {
@@ -75,7 +145,7 @@ func TestRunWithDir(t *testing.T) {
 	var out strings.Builder
 
 	args := []string{"verify", "-dir", t.TempDir(), "umono", "v0.11.0"}
-	if got := run(args, &out, f); got != 1 {
+	if got := run(args, &out, f, nil); got != 1 {
 		t.Errorf("run returned %d, want 1", got)
 	}
 	if f.called {
@@ -125,7 +195,7 @@ func TestRunRejectsATestKey(t *testing.T) {
 	f := &fakeDrafter{}
 	var out strings.Builder
 
-	if got := run([]string{"verify", "-dir", dir, "umono", tag}, &out, f); got != 1 {
+	if got := run([]string{"verify", "-dir", dir, "umono", tag}, &out, f, nil); got != 1 {
 		t.Errorf("run returned %d, want 1", got)
 	}
 	if f.called {
