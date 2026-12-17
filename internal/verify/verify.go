@@ -101,6 +101,10 @@ func (r Report) Failed() int {
 // the product publishes for the tag and the result of every asset of the
 // draft that does not belong to the release.
 //
+// The checksums file is checked against the files it lists: the report lists
+// the files that have no line in the checksums file, the lines that have no
+// file and the files whose content does not match their line.
+//
 // The verifier is not used yet.
 func Draft(p product.Product, tag, dir string, v Verifier) Report {
 	info, err := draft.ReadInfo(dir)
@@ -184,6 +188,8 @@ func Draft(p product.Product, tag, dir string, v Verifier) Report {
 			}
 		}
 	}
+
+	checkChecksums(p, tag, contents, bySubject)
 
 	released := map[string]bool{}
 	for _, name := range files {

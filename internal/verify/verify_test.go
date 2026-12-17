@@ -86,6 +86,20 @@ func writeDraft(t *testing.T, dir string, rel draft.Release, content map[string]
 	}
 }
 
+// checksumsContent returns the content of a checksums file that lists the
+// files the product checksums for the given tag with the digest of their
+// content.
+func checksumsContent(t *testing.T, p product.Product, tag string, content map[string][]byte) []byte {
+	t.Helper()
+
+	lines := []string{}
+	for _, name := range p.Checksummed(tag) {
+		sum := sha256.Sum256(content[name])
+		lines = append(lines, hex.EncodeToString(sum[:])+"  "+name)
+	}
+	return []byte(strings.Join(lines, "\n") + "\n")
+}
+
 // result returns the result of the report for the given subject.
 func result(t *testing.T, report Report, subject string) Result {
 	t.Helper()
@@ -116,7 +130,18 @@ func TestDraft(t *testing.T) {
 	files := p.Files(testTag)
 
 	dir := t.TempDir()
-	writeDraft(t, dir, release(testTag, files...), assets(files...))
+	content := assets(files...)
+	checksums := checksumsContent(t, p, testTag, content)
+	content[product.ChecksumsFile] = checksums
+
+	rel := release(testTag, files...)
+	for i := range rel.Assets {
+		if rel.Assets[i].Name == product.ChecksumsFile {
+			rel.Assets[i].Size = int64(len(checksums))
+			rel.Assets[i].Digest = digest(checksums)
+		}
+	}
+	writeDraft(t, dir, rel, content)
 
 	report := Draft(p, testTag, dir, nil)
 	if !report.OK() {
