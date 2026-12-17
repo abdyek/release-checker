@@ -1,11 +1,16 @@
 // Command release-checker checks the draft of a release.
 //
-// The tool downloads the draft of a release of a product with the GitHub CLI
-// and checks it: the release must still be a draft published under the given
-// tag, the assets must be the files the product publishes, their checksums
-// must match and the signature of the checksums file must be valid.
+// The tool checks the draft of a release of Umono or of its CLI and never
+// signs it: it holds no secret key, signs nothing and publishes nothing.
 //
-// The tool checks releases and never signs them.
+// The verify command checks the release itself, the files the product
+// publishes for the tag, the checksums file, the version in umono.json and
+// the signature of the checksums file, which is checked with the release key
+// embedded in github.com/umono-cms/trust.
+//
+// Without the -dir flag, the draft is downloaded with the GitHub CLI, gh.
+// With it, the draft is read from the given directory, which holds
+// release.json and an assets directory.
 package main
 
 import (
@@ -43,7 +48,8 @@ func main() {
 // a line that tells whether the draft can be published.
 //
 // The code is 0 when the draft can be published, 1 when the check failed and
-// 2 when the command line was not understood.
+// 2 when the command line was not understood, gh failed or the temporary
+// directory could not be created.
 func run(args []string, out io.Writer, f drafter) int {
 	if len(args) == 0 || args[0] != "verify" {
 		fmt.Fprintln(out, usage)
