@@ -14,6 +14,14 @@ import (
 	"github.com/umono-cms/release-checker/internal/product"
 )
 
+// acceptVerifier accepts every signature.
+type acceptVerifier struct{}
+
+// Verify accepts every signature.
+func (acceptVerifier) Verify(checksums, sig []byte, ref string) error {
+	return nil
+}
+
 // testTag is the tag of the releases used by the tests.
 const testTag = "v0.11.0"
 
@@ -143,7 +151,7 @@ func TestDraft(t *testing.T) {
 	}
 	writeDraft(t, dir, rel, content)
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	if !report.OK() {
 		t.Errorf("Draft returned %d failed results, want none", report.Failed())
 	}
@@ -160,6 +168,18 @@ func TestDraft(t *testing.T) {
 	}
 }
 
+func TestDraftNoVerifier(t *testing.T) {
+	p := draftProduct(t, "umono")
+	dir := draftWrite(t, p, "v0.11.0")
+
+	report := Draft(p, "v0.11.0", dir, nil)
+	res := result(t, report, product.SignatureFile)
+	if res.OK() {
+		t.Fatalf("result of %q = %q, want it to fail", product.SignatureFile, res)
+	}
+	checkProblem(t, res, "cannot be checked: no verifier")
+}
+
 func TestDraftRelease(t *testing.T) {
 	p := testProduct(t)
 	files := p.Files(testTag)
@@ -170,7 +190,7 @@ func TestDraftRelease(t *testing.T) {
 		rel.IsDraft = false
 		writeDraft(t, dir, rel, assets(files...))
 
-		report := Draft(p, testTag, dir, nil)
+		report := Draft(p, testTag, dir, acceptVerifier{})
 		res := result(t, report, "release")
 		if res.OK() {
 			t.Fatalf("result of the release = %q, want it to fail", res)
@@ -182,7 +202,7 @@ func TestDraftRelease(t *testing.T) {
 		dir := t.TempDir()
 		writeDraft(t, dir, release(testTag, files...), assets(files...))
 
-		report := Draft(p, "v0.12.0", dir, nil)
+		report := Draft(p, "v0.12.0", dir, acceptVerifier{})
 		res := result(t, report, "release")
 		if res.OK() {
 			t.Fatalf("result of the release = %q, want it to fail", res)
@@ -196,7 +216,7 @@ func TestDraftRelease(t *testing.T) {
 		rel.Name = "umono v0.11.0"
 		writeDraft(t, dir, rel, assets(files...))
 
-		report := Draft(p, testTag, dir, nil)
+		report := Draft(p, testTag, dir, acceptVerifier{})
 		res := result(t, report, "release")
 		if res.OK() {
 			t.Fatalf("result of the release = %q, want it to fail", res)
@@ -212,7 +232,7 @@ func TestDraftMissingFile(t *testing.T) {
 	dir := t.TempDir()
 	writeDraft(t, dir, release(testTag, files[:len(files)-1]...), assets(files[:len(files)-1]...))
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	missing := files[len(files)-1]
 	res := result(t, report, missing)
 	if res.OK() {
@@ -229,7 +249,7 @@ func TestDraftExtraFile(t *testing.T) {
 	names := append(append([]string{}, files...), "extra.txt")
 	writeDraft(t, dir, release(testTag, names...), assets(names...))
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	res := result(t, report, "extra.txt")
 	if res.OK() {
 		t.Fatalf("result of %q = %q, want it to fail", "extra.txt", res)
@@ -250,7 +270,7 @@ func TestDraftOverLimit(t *testing.T) {
 	}
 	writeDraft(t, dir, rel, assets(files...))
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	res := result(t, report, product.ChecksumsFile)
 	if res.OK() {
 		t.Fatalf("result of %q = %q, want it to fail", product.ChecksumsFile, res)
@@ -271,7 +291,7 @@ func TestDraftDigestMismatch(t *testing.T) {
 	}
 	writeDraft(t, dir, rel, assets(files...))
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	res := result(t, report, product.ChecksumsFile)
 	if res.OK() {
 		t.Fatalf("result of %q = %q, want it to fail", product.ChecksumsFile, res)
@@ -292,7 +312,7 @@ func TestDraftSizeMismatch(t *testing.T) {
 	}
 	writeDraft(t, dir, rel, assets(files...))
 
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	res := result(t, report, product.ChecksumsFile)
 	if res.OK() {
 		t.Fatalf("result of %q = %q, want it to fail", product.ChecksumsFile, res)
@@ -304,7 +324,7 @@ func TestDraftMissingInfo(t *testing.T) {
 	p := testProduct(t)
 
 	dir := t.TempDir()
-	report := Draft(p, testTag, dir, nil)
+	report := Draft(p, testTag, dir, acceptVerifier{})
 	if report.OK() {
 		t.Fatal("Draft returned no failed result, want one")
 	}

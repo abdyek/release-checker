@@ -105,7 +105,12 @@ func (r Report) Failed() int {
 // the files that have no line in the checksums file, the lines that have no
 // file and the files whose content does not match their line.
 //
-// The verifier is not used yet.
+// The manifest of the products that publish one is checked against the
+// version of the tag.
+//
+// The signature of the checksums file is checked with the verifier. When no
+// verifier was given, the result of the signature file lists that the
+// signature cannot be checked.
 func Draft(p product.Product, tag, dir string, v Verifier) Report {
 	info, err := draft.ReadInfo(dir)
 	if err != nil {
@@ -190,6 +195,8 @@ func Draft(p product.Product, tag, dir string, v Verifier) Report {
 	}
 
 	checkChecksums(p, tag, contents, bySubject)
+	checkManifest(p, tag, contents, bySubject)
+	checkSignature(p, tag, contents, bySubject, v)
 
 	released := map[string]bool{}
 	for _, name := range files {

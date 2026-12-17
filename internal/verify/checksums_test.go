@@ -207,7 +207,7 @@ func TestDraftChecksums(t *testing.T) {
 		dir := t.TempDir()
 		sumsWriteDraft(t, dir, files, content)
 
-		report := Draft(p, sumsTag, dir, nil)
+		report := Draft(p, sumsTag, dir, acceptVerifier{})
 		if !report.OK() {
 			t.Errorf("Draft returned %d failed results, want none", report.Failed())
 		}
@@ -232,7 +232,7 @@ func TestDraftChecksums(t *testing.T) {
 		dir := t.TempDir()
 		sumsWriteDraft(t, dir, files, content)
 
-		report := Draft(p, sumsTag, dir, nil)
+		report := Draft(p, sumsTag, dir, acceptVerifier{})
 
 		missing := checksummed[len(checksummed)-1]
 		res := sumsResult(t, report, product.ChecksumsFile)
@@ -250,7 +250,7 @@ func TestDraftChecksums(t *testing.T) {
 		dir := t.TempDir()
 		sumsWriteDraft(t, dir, files, content)
 
-		report := Draft(p, sumsTag, dir, nil)
+		report := Draft(p, sumsTag, dir, acceptVerifier{})
 
 		res := sumsResult(t, report, product.ChecksumsFile)
 		sumsCheckProblem(t, res, "has a line for extra.txt, which is not a file of the release")
@@ -267,7 +267,7 @@ func TestDraftChecksums(t *testing.T) {
 		dir := t.TempDir()
 		sumsWriteDraft(t, dir, files, content)
 
-		report := Draft(p, sumsTag, dir, nil)
+		report := Draft(p, sumsTag, dir, acceptVerifier{})
 
 		res := sumsResult(t, report, checksummed[0])
 		sumsCheckProblem(t, res, "does not match its line in checksums.txt")
