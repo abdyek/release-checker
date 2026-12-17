@@ -17,6 +17,10 @@ import (
 //
 // The repository holds a go.mod that asks for the toolchain that runs the
 // tests, so that the build of the tests needs no Go to be downloaded.
+//
+// The repository holds a LICENSE and a script run.sh, committed with the mode
+// 0755, so that the permissions of the files of a release can be told from
+// the permissions of the other files.
 func repository(t *testing.T, tag string) string {
 	t.Helper()
 
@@ -25,6 +29,12 @@ func repository(t *testing.T, tag string) string {
 	write(t, dir, "go.mod", "module example.com/app\n\ngo 1.26.0\n\ntoolchain "+runtime.Version()+"\n")
 	write(t, dir, "main.go", "package main\n\nvar Version string\n\nfunc main() {\n\tprintln(Version)\n}\n")
 	write(t, dir, "README.md", "# app\n")
+	write(t, dir, "LICENSE", "MIT\n")
+	write(t, dir, "run.sh", "#!/bin/sh\n\necho app\n")
+
+	if err := os.Chmod(filepath.Join(dir, "run.sh"), 0o755); err != nil {
+		t.Fatalf("chmod run.sh: %v", err)
+	}
 
 	git(t, dir, "init", "--quiet")
 	git(t, dir, "add", ".")
