@@ -71,7 +71,7 @@ func run(args []string, out io.Writer, f drafter) int {
 
 	tag := rest[1]
 	if !product.ValidTag(tag) {
-		fmt.Fprintln(out, fmt.Sprintf("tag %q is not vMAJOR.MINOR.PATCH", tag))
+		fmt.Fprintf(out, "tag %q is not vMAJOR.MINOR.PATCH\n", tag)
 		return 2
 	}
 
@@ -98,10 +98,10 @@ func run(args []string, out io.Writer, f drafter) int {
 	}
 
 	if report.OK() {
-		fmt.Fprintln(out, fmt.Sprintf("ready: the draft of %s can be published", p.Ref(tag)))
+		fmt.Fprintf(out, "ready: the draft of %s can be published\n", p.Ref(tag))
 		return 0
 	}
 
-	fmt.Fprintln(out, fmt.Sprintf("not ready: %d of %d results failed", report.Failed(), len(report.Results)))
+	fmt.Fprintf(out, "not ready: %d of %d results failed\n", report.Failed(), len(report.Results))
 	return 1
 }
